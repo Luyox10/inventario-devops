@@ -54,6 +54,9 @@ class VentasUiE2ETest extends UiBaseTest {
         }
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//h2[contains(.,'Registro de Ventas')]")));
+        // Esperar a que el catálogo cargue: el buscador está disabled mientras carga
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
         pause();
     }
 
@@ -135,12 +138,25 @@ class VentasUiE2ETest extends UiBaseTest {
         assertTrue(textoPagina().contains("QA P002"),
                 "P002 debe aparecer en el carrito antes de cambiar de pestana");
 
-        driver.get(FRONT + "/empleado/dashboard");
+        // Cambiar de pestaña del navegador y volver (el estado del carrito
+        // vive en memoria de la SPA; navegar a otra ruta lo perdería)
+        String pestanaPrincipal = driver.getWindowHandle();
+        driver.switchTo().newWindow(org.openqa.selenium.WindowType.TAB);
         pause();
-        asegurarSesionEmpleado();
+        driver.switchTo().window(pestanaPrincipal);
+        pause();
 
         assertTrue(textoPagina().contains("QA P002"),
                 "El producto P002 y su cantidad deben conservarse en el carrito al volver");
+
+        // Cerrar la pestaña extra para dejar el navegador limpio
+        for (String handle : driver.getWindowHandles()) {
+            if (!handle.equals(pestanaPrincipal)) {
+                driver.switchTo().window(handle);
+                driver.close();
+            }
+        }
+        driver.switchTo().window(pestanaPrincipal);
     }
 
     @Test

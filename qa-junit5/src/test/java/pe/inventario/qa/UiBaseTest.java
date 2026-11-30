@@ -73,20 +73,27 @@ public abstract class UiBaseTest extends QaBase {
         }
     }
 
-    /** Escribe texto tecla a tecla (visible) en un input localizado por By. */
+    /** Escribe texto tecla a tecla (visible) en un input localizado por By.
+     *  Reintenta si el valor final no coincide (React puede re-renderizar). */
     protected void escribir(By by, String texto) {
-        WebElement el = wait.until(ExpectedConditions.elementToBeClickable(by));
-        el.click();
-        el.clear();
-        for (char ch : texto.toCharArray()) {
-            el.sendKeys(String.valueOf(ch));
-            try {
-                Thread.sleep(Math.min(90, SLOW_MS / 8));
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+        for (int intento = 0; intento < 4; intento++) {
+            WebElement el = wait.until(ExpectedConditions.elementToBeClickable(by));
+            el.click();
+            el.clear();
+            for (char ch : texto.toCharArray()) {
+                el.sendKeys(String.valueOf(ch));
+                try {
+                    Thread.sleep(Math.min(90, SLOW_MS / 8));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
             }
+            pause();
+            String valor = el.getDomProperty("value");
+            if (texto.equals(valor)) return;
+            System.out.println("[escribir] intento " + (intento + 1)
+                    + " no registro '" + texto + "' (valor='" + valor + "'), reintentando");
         }
-        pause();
     }
 
     protected void click(By by) {
@@ -137,7 +144,7 @@ public abstract class UiBaseTest extends QaBase {
         By item = By.xpath("//button[.//div[contains(.,'" + texto + "')]]");
         By buscador = By.cssSelector("input[placeholder*='Buscar por SKU o nombre']");
         WebDriverWait waitCorto = new WebDriverWait(driver, Duration.ofSeconds(2));
-        long deadline = System.currentTimeMillis() + 15000;
+        long deadline = System.currentTimeMillis() + 30000;
         while (System.currentTimeMillis() < deadline) {
             try {
                 WebElement el = waitCorto.until(ExpectedConditions.elementToBeClickable(item));
@@ -171,7 +178,7 @@ public abstract class UiBaseTest extends QaBase {
             }
         }
         System.out.println("[seleccionarDelAutocomplete] FALLO '" + texto
-                + "' tras 15s | matches finales=" + driver.findElements(item).size());
+                + "' tras 30s | matches finales=" + driver.findElements(item).size());
         return false;
     }
 

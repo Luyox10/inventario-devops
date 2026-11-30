@@ -114,6 +114,16 @@ public final class Db {
         }
     }
 
+    /** Total registrado de una venta (null si no existe). */
+    public static BigDecimal ventaTotal(Connection c, long ventaId) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT total FROM ventas WHERE id = ?")) {
+            ps.setLong(1, ventaId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getBigDecimal(1) : null;
+            }
+        }
+    }
+
     /** id máximo de ventas: baseline para limpiar ventas creadas por tests UI. */
     public static long maxVentaId(Connection c) throws SQLException {
         try (Statement st = c.createStatement();
