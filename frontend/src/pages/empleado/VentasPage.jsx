@@ -336,14 +336,14 @@ const VentasPage = () => {
                   <span style={{ fontSize: 26, fontWeight: 900, color: '#0b2a52' }}>{formatMoney(totalCarrito)}</span>
                 </div>
               </div>
-
-              <form onSubmit={manejarEnvio}>
-                <button type="submit" disabled={submitting} style={{ ...s.btnFinalizar, opacity: submitting ? 0.7 : 1 }}>
-                  {submitting ? 'Procesando...' : 'Finalizar y Cobrar'}
-                </button>
-              </form>
             </>
           )}
+
+          <form onSubmit={manejarEnvio}>
+            <button type="submit" disabled={submitting} style={{ ...s.btnFinalizar, opacity: submitting ? 0.7 : 1 }}>
+              {submitting ? 'Procesando...' : 'Finalizar y Cobrar'}
+            </button>
+          </form>
         </div>
       </div>
 
