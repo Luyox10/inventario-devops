@@ -5,15 +5,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.By;
-import org.openqa.selenium.WindowType;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * CPF-05: Persistencia del carrito al cambiar de pestaña.
- * Pasos: agregar P002 x4 al carrito, cambiar de pestaña del navegador
- * y volver. Esperado: el carrito conserva el producto y la cantidad.
+ * CPF-05 (RF-05): Persistencia del carrito al cambiar de pestaña o módulo.
+ *
+ * DEFECTO CONOCIDO: el resultado documentado del caso es FAIL — el producto
+ * desaparece del carrito al cambiar de módulo. El estado del carrito vive en
+ * memoria de la SPA (useState en VentasPage); al navegar a otro módulo el
+ * componente se desmonta y la operación pendiente se pierde.
+ *
+ * Este test ejercita el cambio de MÓDULO (Ventas -> Dashboard -> Ventas) y
+ * verifica la persistencia esperada. FALLA mientras el defecto exista.
  */
 class Cpf05PersistenciaCarritoTest extends UiBaseTest {
 
@@ -34,39 +39,46 @@ class Cpf05PersistenciaCarritoTest extends UiBaseTest {
     }
 
     @Test
-    @DisplayName("CPF-05: persistencia del carrito al cambiar de pestaña (P002, cantidad 4)")
-    void cpf05_persistenciaCarritoAlCambiarPestana() {
+    @DisplayName("CPF-05: persistencia del carrito al cambiar de módulo (P002, cantidad 4) — defecto conocido FAIL")
+    void cpf05_persistenciaCarritoAlCambiarDeModulo() {
         asegurarSesionVentas();
 
+        // Pasos 2-4: buscar, seleccionar P002 y agregar 4 unidades al carrito
         buscarProductoEnVentas("QA P002");
         assertTrue(seleccionarDelAutocomplete("QA P002"));
         ingresarCantidad("4");
         clickAgregarAlCarrito();
         pause();
         assertTrue(textoPagina().contains("QA P002"),
-                "P002 debe aparecer en el carrito antes de cambiar de pestaña");
-
-        // Cambiar de pestaña del navegador (nueva pestaña) y volver
-        String pestanaPrincipal = driver.getWindowHandle();
-        driver.switchTo().newWindow(WindowType.TAB);
-        pause();
-        driver.switchTo().window(pestanaPrincipal);
-        pause();
-
-        assertTrue(textoPagina().contains("QA P002"),
-                "El producto P002 debe conservarse en el carrito al volver");
+                "P002 debe aparecer en el carrito antes de cambiar de módulo");
         assertTrue(textoPagina().contains("TOTAL A COBRAR"),
-                "El total del carrito debe seguir visible tras volver");
+                "Debe mostrarse el total del carrito (4 x S/ 10.00 = S/ 40.00)");
 
-        // Cerrar la pestaña extra para dejar el navegador limpio
-        for (String handle : driver.getWindowHandles()) {
-            if (!handle.equals(pestanaPrincipal)) {
-                driver.switchTo().window(handle);
-                driver.close();
-            }
+        // Pasos 5-6: cambiar a otro módulo del sistema y regresar a Ventas
+        driver.get(FRONT + "/empleado/dashboard");
+        pause();
+        irAVentasEmpleado();
+        pause();
+
+        // Paso 7: verificar si el producto continúa en el carrito.
+        // Resultado esperado del caso: el sistema DEBE conservarlo.
+        // Resultado real documentado: el producto desaparece -> FAIL.
+        String pagina = textoPagina();
+        boolean conservaProducto = pagina.contains("QA P002")
+                && pagina.contains("TOTAL A COBRAR");
+
+        if (conservaProducto) {
+            System.out.println("[CPF-05] === PASS === carrito conservado tras cambiar de módulo");
+        } else {
+            System.out.println("[CPF-05] === FAIL (defecto conocido) === el producto P002"
+                    + " desapareció del carrito al cambiar de módulo; la operación"
+                    + " pendiente no se conserva");
         }
-        driver.switchTo().window(pestanaPrincipal);
-        System.out.println("[CPF-05] === PASS === carrito conservado tras cambiar de pestaña");
+
+        assertTrue(conservaProducto,
+                "CPF-05 FAIL: el producto P002 y sus 4 unidades deben conservarse"
+                        + " en el carrito al cambiar de módulo (defecto conocido:"
+                        + " el carrito se pierde al desmontar la vista)");
     }
 
     private void asegurarSesionVentas() {
