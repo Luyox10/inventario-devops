@@ -15,7 +15,10 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 /**
  * Base para pruebas E2E visuales con Selenium WebDriver.
@@ -35,6 +38,10 @@ public abstract class UiBaseTest extends QaBase {
     protected static final long SLOW_MS = Long.parseLong(
             System.getProperty("ui.slow.ms",
                     System.getenv().getOrDefault("UI_SLOW_MS", "600")));
+
+    /** Credenciales estandar del trabajador para todos los casos CPF. */
+    protected static final String TRABAJADORA_EMAIL = "luciana.emp@inventario.com";
+    protected static final String TRABAJADORA_PASSWORD = "luciana123";
 
     protected static WebDriver driver;
     protected static WebDriverWait wait;
@@ -119,6 +126,25 @@ public abstract class UiBaseTest extends QaBase {
         pause();
     }
 
+    /**
+     * Garantiza sesión del trabajador (luciana.emp@inventario.com) y deja el
+     * navegador en el módulo de Registro de Ventas con el catálogo cargado.
+     */
+    protected void asegurarVentasTrabajadora() {
+        driver.get(FRONT + "/empleado/ventas");
+        pause();
+        if (driver.getCurrentUrl().contains("/login")) {
+            loginUi(TRABAJADORA_EMAIL, TRABAJADORA_PASSWORD);
+            irAVentasEmpleado();
+        } else {
+            wait.until(ExpectedConditions.presenceOfElementLocated(
+                    By.xpath("//h2[contains(.,'Registro de Ventas')]")));
+        }
+        wait.until(ExpectedConditions.elementToBeClickable(
+                By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
+        pause();
+    }
+
     /** Busca un producto en el autocomplete de la pantalla de ventas. */
     protected void buscarProductoEnVentas(String texto) {
         escribir(By.cssSelector("input[placeholder*='Buscar por SKU o nombre']"), texto);
@@ -197,5 +223,26 @@ public abstract class UiBaseTest extends QaBase {
     /** Texto completo visible de la pagina (para aserciones de mensajes). */
     protected String textoPagina() {
         return driver.findElement(By.tagName("body")).getText();
+    }
+
+    // ---------- Reporte por pasos estilo caso de prueba ----------
+
+    protected final List<String> reportePasos = new ArrayList<>();
+
+    /** Imprime un paso del caso: [TAG]  [OK|FALLA] descripcion -> obtenido. */
+    protected void pasoCaso(String tag, String descripcion, boolean ok, String obtenido) {
+        String linea = String.format("  [%s] %s -> obtenido: %s",
+                ok ? "OK" : "FALLA", descripcion, obtenido);
+        reportePasos.add(linea);
+        System.out.println("[" + tag + "]" + linea);
+    }
+
+    /** Imprime resultado obtenido + PASS/FAIL y falla el test si pass=false. */
+    protected void finCaso(String tag, String resultadoObtenido, boolean pass) {
+        System.out.println("[" + tag + "] === RESULTADO OBTENIDO ===");
+        System.out.println("[" + tag + "] " + resultadoObtenido);
+        System.out.println("[" + tag + "] === " + (pass ? "PASS" : "FAIL") + " ===");
+        assertTrue(pass,
+                tag + " " + (pass ? "PASS" : "FAIL") + "\n" + String.join("\n", reportePasos));
     }
 }

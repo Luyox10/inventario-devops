@@ -4,21 +4,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.openqa.selenium.By;
-import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * CPF-03: Cálculo correcto del total para un solo producto (P001 x 3 = S/ 31.50).
- * Pasos: seleccionar producto activo, ingresar cantidad 3 y verificar
- * subtotal/total calculado por el sistema.
- * Esperado: subtotal y total de S/ 31.50 (3 x S/ 10.50).
+ * CPF-03 (RF-03): Cálculo correcto del total para un solo producto
+ * (P001 x 3 = S/ 31.50). Esperado: subtotal y total de S/ 31.50.
  */
 class Cpf03CalculoTotalUnProductoTest extends UiBaseTest {
-
-    private static final String EMPLEADO_EMAIL = "empleado@inventario.com";
-    private static final String EMPLEADO_PASSWORD = "123456";
 
     private long ventasBaseline;
 
@@ -36,37 +29,37 @@ class Cpf03CalculoTotalUnProductoTest extends UiBaseTest {
     @Test
     @DisplayName("CPF-03: cálculo correcto del total para un solo producto (S/ 10.50 x 3 = S/ 31.50)")
     void cpf03_calculoTotalUnProducto() {
-        asegurarSesionVentas();
+        reportePasos.clear();
+        System.out.println("[CPF-03] === INICIO CASO CPF-03 (RF-03) ===");
+        System.out.println("[CPF-03] Trabajador: " + TRABAJADORA_EMAIL);
 
+        // Pasos 1-2: registro de venta y selección de P001
+        asegurarVentasTrabajadora();
         buscarProductoEnVentas("Gaseosa");
-        assertTrue(seleccionarDelAutocomplete("Gaseosa 3L"));
+        boolean seleccionado = seleccionarDelAutocomplete("Gaseosa 3L");
+        pasoCaso("CPF-03", "Pasos 1-2: P001 seleccionado en el registro de venta",
+                seleccionado, "'Gaseosa 3L' (S/ 10.50 c/u)");
+
+        // Pasos 3-4: cantidad 3 y verificación del cálculo
         ingresarCantidad("3");
         pause();
-
-        assertTrue(textoPagina().contains("31.50"),
-                "El preview debe mostrar SUBTOTAL de S/ 31.50 (3 x S/ 10.50)");
+        String preview = textoPagina();
+        boolean subtotalOk = preview.contains("31.50");
+        pasoCaso("CPF-03", "Pasos 3-4: subtotal calculado con cantidad 3",
+                subtotalOk, subtotalOk ? "SUBTOTAL S/ 31.50 visible"
+                        : "no se muestra S/ 31.50");
 
         clickAgregarAlCarrito();
         pause();
-        assertTrue(textoPagina().contains("TOTAL A COBRAR"),
-                "Debe mostrarse el total del carrito");
-        assertTrue(textoPagina().contains("31.50"),
-                "El TOTAL A COBRAR debe ser S/ 31.50");
-        System.out.println("[CPF-03] === PASS === total calculado S/ 31.50");
-    }
+        String pagina = textoPagina();
+        boolean totalOk = pagina.contains("TOTAL A COBRAR") && pagina.contains("31.50");
+        pasoCaso("CPF-03", "Verificación: TOTAL A COBRAR = S/ 31.50",
+                totalOk, totalOk ? "total del carrito S/ 31.50"
+                        : "total incorrecto o ausente");
 
-    private void asegurarSesionVentas() {
-        driver.get(FRONT + "/empleado/ventas");
-        pause();
-        if (driver.getCurrentUrl().contains("/login")) {
-            loginUi(EMPLEADO_EMAIL, EMPLEADO_PASSWORD);
-            irAVentasEmpleado();
-        } else {
-            wait.until(ExpectedConditions.presenceOfElementLocated(
-                    By.xpath("//h2[contains(.,'Registro de Ventas')]")));
-        }
-        wait.until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
-        pause();
+        finCaso("CPF-03",
+                "El sistema calcula correctamente el subtotal y el total de la"
+                        + " venta por S/ 31.50 (3 x S/ 10.50).",
+                seleccionado && subtotalOk && totalOk);
     }
 }

@@ -4,21 +4,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.openqa.selenium.By;
-import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * CPF-08: Cantidad superior al stock disponible (P002: stock 30, intento 31).
- * Pasos: seleccionar P002, ingresar cantidad 31 y agregar al carrito.
- * Esperado: el sistema muestra alerta de stock insuficiente, no agrega el
- * producto y el stock permanece en 30.
+ * CPF-08 (RF-08): Rechazo de productos con cantidad superior al stock
+ * disponible (P002: stock 30, intento 31). Esperado: el sistema rechaza la
+ * cantidad, muestra mensaje y no agrega el producto al carrito.
  */
 class Cpf08CantidadSuperiorStockTest extends UiBaseTest {
-
-    private static final String EMPLEADO_EMAIL = "empleado@inventario.com";
-    private static final String EMPLEADO_PASSWORD = "123456";
 
     private int p2;
     private long ventasBaseline;
@@ -37,36 +31,45 @@ class Cpf08CantidadSuperiorStockTest extends UiBaseTest {
     @Test
     @DisplayName("CPF-08: rechazo de cantidad superior al stock disponible (P002: 31 > 30)")
     void cpf08_cantidadSuperiorStockRechazada() throws Exception {
-        asegurarSesionVentas();
-        assertEquals(30, Db.stock(db, p2), "Precondición: stock de P002 = 30");
+        reportePasos.clear();
+        System.out.println("[CPF-08] === INICIO CASO CPF-08 (RF-08) ===");
+        System.out.println("[CPF-08] Trabajador: " + TRABAJADORA_EMAIL);
 
+        // Precondición: P002 con stock 30
+        int stockInicial = Db.stock(db, p2);
+        pasoCaso("CPF-08", "Precondición: stock de P002",
+                stockInicial == 30, "stock = " + stockInicial);
+
+        // Pasos 1-3: módulo de ventas, buscar P002 e ingresar 31 unidades
+        asegurarVentasTrabajadora();
         buscarProductoEnVentas("QA P002");
-        assertTrue(seleccionarDelAutocomplete("QA P002"));
+        boolean seleccionado = seleccionarDelAutocomplete("QA P002");
         ingresarCantidad("31");
+        pasoCaso("CPF-08", "Pasos 1-3: P002 seleccionado, cantidad 31 ingresada",
+                seleccionado, "cantidad solicitada: 31 (stock: 30)");
+
+        // Pasos 4-5: intentar agregar al carrito y verificar la respuesta
         clickAgregarAlCarrito();
         pause();
+        String pagina = textoPagina();
+        boolean alerta = pagina.contains("Stock insuficiente");
+        pasoCaso("CPF-08", "Pasos 4-5: respuesta del sistema al exceder stock",
+                alerta, alerta ? "'Stock insuficiente' visible"
+                        : "sin mensaje de stock insuficiente");
 
-        assertTrue(textoPagina().contains("Stock insuficiente"),
-                "Debe mostrarse la alerta 'Stock insuficiente'");
-        assertFalse(textoPagina().contains("TOTAL A COBRAR"),
-                "El producto no debe agregarse al carrito");
-        assertEquals(30, Db.stock(db, p2),
-                "El stock de P002 debe mantenerse intacto en 30");
-        System.out.println("[CPF-08] === PASS === cantidad 31 > stock 30 rechazada");
-    }
+        // Paso 6: el producto no se agregó y no hay venta con esa cantidad
+        boolean noAgregado = !pagina.contains("TOTAL A COBRAR");
+        int stockFinal = Db.stock(db, p2);
+        boolean stockIntacto = stockFinal == 30;
+        pasoCaso("CPF-08", "Paso 6: producto no agregado y stock sin cambios",
+                noAgregado && stockIntacto,
+                "sin 'TOTAL A COBRAR', stock = " + stockFinal);
 
-    private void asegurarSesionVentas() {
-        driver.get(FRONT + "/empleado/ventas");
-        pause();
-        if (driver.getCurrentUrl().contains("/login")) {
-            loginUi(EMPLEADO_EMAIL, EMPLEADO_PASSWORD);
-            irAVentasEmpleado();
-        } else {
-            wait.until(ExpectedConditions.presenceOfElementLocated(
-                    By.xpath("//h2[contains(.,'Registro de Ventas')]")));
-        }
-        wait.until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
-        pause();
+        finCaso("CPF-08",
+                "El sistema rechaza la cantidad de 31 unidades porque el stock"
+                        + " disponible es 30, muestra el mensaje de stock"
+                        + " insuficiente y no registra la venta.",
+                stockInicial == 30 && seleccionado && alerta
+                        && noAgregado && stockIntacto);
     }
 }

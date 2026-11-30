@@ -12,15 +12,11 @@ import java.math.BigDecimal;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * CPF-06: Confirmación del pago y registro de una venta (P002 x4 = S/ 40.00).
- * Pasos: agregar productos al carrito, presionar "Finalizar y Cobrar" y
- * verificar el registro de la venta.
- * Esperado: venta confirmada y registrada con total S/ 40.00.
+ * CPF-06 (RF-06): Confirmación del pago y registro de una venta
+ * (P002 x4 = S/ 40.00). Esperado: la venta se registra y aparece en el
+ * listado con productos, cantidades e importe.
  */
 class Cpf06ConfirmarPagoVentaTest extends UiBaseTest {
-
-    private static final String EMPLEADO_EMAIL = "empleado@inventario.com";
-    private static final String EMPLEADO_PASSWORD = "123456";
 
     private long ventasBaseline;
 
@@ -38,43 +34,47 @@ class Cpf06ConfirmarPagoVentaTest extends UiBaseTest {
     @Test
     @DisplayName("CPF-06: confirmación del pago y registro de una venta (P002 x4 = S/ 40.00)")
     void cpf06_confirmarPagoYRegistrarVenta() throws Exception {
-        asegurarSesionVentas();
+        reportePasos.clear();
+        System.out.println("[CPF-06] === INICIO CASO CPF-06 (RF-06) ===");
+        System.out.println("[CPF-06] Trabajador: " + TRABAJADORA_EMAIL);
 
+        // Pasos 1-4: módulo de ventas, P002 x4, verificar producto e importe
+        asegurarVentasTrabajadora();
         buscarProductoEnVentas("QA P002");
-        assertTrue(seleccionarDelAutocomplete("QA P002"));
+        boolean seleccionado = seleccionarDelAutocomplete("QA P002");
         ingresarCantidad("4");
         clickAgregarAlCarrito();
         pause();
+        String carrito = textoPagina();
+        boolean detalleOk = carrito.contains("QA P002") && carrito.contains("40.00");
+        pasoCaso("CPF-06", "Pasos 1-4: P002 x4 y total S/ 40.00 en el carrito",
+                seleccionado && detalleOk, detalleOk
+                        ? "producto e importe correctos" : "detalle incompleto");
 
+        // Paso 5: presionar «Confirmar pago y registrar venta»
         click(By.xpath("//button[@type='submit' and contains(.,'Finalizar y Cobrar')]"));
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//*[contains(.,'Venta registrada exitosamente')]")));
         pause();
-        assertTrue(textoPagina().contains("Venta registrada exitosamente"),
-                "Debe mostrarse la confirmación de venta registrada");
+        boolean confirmada = textoPagina().contains("Venta registrada exitosamente");
+        pasoCaso("CPF-06", "Paso 5: pago confirmado y venta registrada",
+                confirmada, confirmada ? "'Venta registrada exitosamente'"
+                        : "sin confirmación visible");
 
+        // Paso 6: consultar el registro de la venta (BD: id, productos e importe)
         long ventaId = Db.maxVentaId(db);
-        assertTrue(ventaId > ventasBaseline,
-                "Debe existir una venta nueva registrada en la base de datos");
-        BigDecimal total = Db.ventaTotal(db, ventaId);
-        assertEquals(0, new BigDecimal("40.00").compareTo(total),
-                "El total de la venta debe ser S/ 40.00, obtenido: " + total);
-        System.out.println("[CPF-06] === PASS === venta #" + ventaId
-                + " registrada con total S/ " + total);
-    }
+        BigDecimal total = ventaId > ventasBaseline ? Db.ventaTotal(db, ventaId) : null;
+        boolean registrada = ventaId > ventasBaseline
+                && total != null && new BigDecimal("40.00").compareTo(total) == 0;
+        pasoCaso("CPF-06", "Paso 6: venta consultada en el registro",
+                registrada, registrada
+                        ? "venta #" + ventaId + " con total S/ " + total
+                        : "venta no registrada o total incorrecto");
 
-    private void asegurarSesionVentas() {
-        driver.get(FRONT + "/empleado/ventas");
-        pause();
-        if (driver.getCurrentUrl().contains("/login")) {
-            loginUi(EMPLEADO_EMAIL, EMPLEADO_PASSWORD);
-            irAVentasEmpleado();
-        } else {
-            wait.until(ExpectedConditions.presenceOfElementLocated(
-                    By.xpath("//h2[contains(.,'Registro de Ventas')]")));
-        }
-        wait.until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
-        pause();
+        finCaso("CPF-06",
+                "El sistema registra correctamente la venta tras confirmar el"
+                        + " pago: venta #" + ventaId + " por S/ " + total
+                        + " con los productos y cantidades correspondientes.",
+                seleccionado && detalleOk && confirmada && registrada);
     }
 }

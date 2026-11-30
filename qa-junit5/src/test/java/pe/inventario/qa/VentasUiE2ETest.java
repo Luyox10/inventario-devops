@@ -21,8 +21,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class VentasUiE2ETest extends UiBaseTest {
 
-    private static final String EMPLEADO_EMAIL = "empleado@inventario.com";
-    private static final String EMPLEADO_PASSWORD = "123456";
+    private static final String EMPLEADO_EMAIL = TRABAJADORA_EMAIL;
+    private static final String EMPLEADO_PASSWORD = TRABAJADORA_PASSWORD;
 
     private long ventasBaseline;
 

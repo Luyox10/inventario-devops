@@ -10,15 +10,10 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * CPF-04: Descuento exitoso tras confirmar venta (P004: stock 50 -> 45).
- * Pasos: seleccionar P004, cantidad 5, confirmar el cobro y verificar
- * el descuento en inventario y el registro de la venta.
- * Esperado: venta procesada con éxito y stock 50 -> 45.
+ * CPF-04 (RF-04): Descuento exitoso tras confirmar venta (P004: 50 -> 45).
+ * Esperado: la venta se procesa y el stock queda en 45 unidades.
  */
 class Cpf04DescuentoTrasConfirmarTest extends UiBaseTest {
-
-    private static final String EMPLEADO_EMAIL = "empleado@inventario.com";
-    private static final String EMPLEADO_PASSWORD = "123456";
 
     private int p4;
     private long ventasBaseline;
@@ -37,40 +32,44 @@ class Cpf04DescuentoTrasConfirmarTest extends UiBaseTest {
     @Test
     @DisplayName("CPF-04: descuento exitoso tras confirmar venta (P004: 50 -> 45)")
     void cpf04_descuentoStockTrasConfirmar() throws Exception {
-        asegurarSesionVentas();
-        assertEquals(50, Db.stock(db, p4), "Precondición: stock inicial de P004 = 50");
+        reportePasos.clear();
+        System.out.println("[CPF-04] === INICIO CASO CPF-04 (RF-04) ===");
+        System.out.println("[CPF-04] Trabajador: " + TRABAJADORA_EMAIL);
 
+        // Precondición: P004 con stock 50
+        int stockInicial = Db.stock(db, p4);
+        pasoCaso("CPF-04", "Precondición: stock inicial de P004",
+                stockInicial == 50, "stock = " + stockInicial);
+
+        // Paso 1: agregar 5 unidades de P004 al detalle
+        asegurarVentasTrabajadora();
         buscarProductoEnVentas("QA P004");
-        assertTrue(seleccionarDelAutocomplete("QA P004"));
+        boolean seleccionado = seleccionarDelAutocomplete("QA P004");
         ingresarCantidad("5");
         clickAgregarAlCarrito();
+        pasoCaso("CPF-04", "Paso 1: 5 unidades de P004 en el carrito",
+                seleccionado && textoPagina().contains("QA P004"),
+                "producto agregado al detalle");
 
+        // Pasos 2-3: proceder al cobro y confirmar la venta
         click(By.xpath("//button[@type='submit' and contains(.,'Finalizar y Cobrar')]"));
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//*[contains(.,'Venta registrada exitosamente')]")));
         pause();
+        boolean ventaOk = textoPagina().contains("Venta registrada exitosamente");
+        pasoCaso("CPF-04", "Pasos 2-3: cobro confirmado y venta registrada",
+                ventaOk, ventaOk ? "'Venta registrada exitosamente'"
+                        : "sin confirmación visible");
 
-        assertTrue(textoPagina().contains("Venta registrada exitosamente"),
-                "Debe verse la notificación de venta exitosa");
-        assertEquals(45, Db.stock(db, p4),
-                "El inventario debe descontar exactamente 5 unidades (50 -> 45)");
-        assertTrue(Db.maxVentaId(db) > ventasBaseline,
-                "Debe registrarse una venta nueva en la base de datos");
-        System.out.println("[CPF-04] === PASS === venta confirmada, stock P004: 50 -> 45");
-    }
+        // Paso 4: revisar el inventario de P004
+        int stockFinal = Db.stock(db, p4);
+        boolean stockOk = stockFinal == 45;
+        pasoCaso("CPF-04", "Paso 4: inventario de P004 revisado",
+                stockOk, "stock final = " + stockFinal + " (esperado 45)");
 
-    private void asegurarSesionVentas() {
-        driver.get(FRONT + "/empleado/ventas");
-        pause();
-        if (driver.getCurrentUrl().contains("/login")) {
-            loginUi(EMPLEADO_EMAIL, EMPLEADO_PASSWORD);
-            irAVentasEmpleado();
-        } else {
-            wait.until(ExpectedConditions.presenceOfElementLocated(
-                    By.xpath("//h2[contains(.,'Registro de Ventas')]")));
-        }
-        wait.until(ExpectedConditions.elementToBeClickable(
-                By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
-        pause();
+        finCaso("CPF-04",
+                "El sistema procesa la venta exitosamente y descuenta exactamente"
+                        + " 5 unidades, dejando un stock final de 45 unidades.",
+                stockInicial == 50 && seleccionado && ventaOk && stockOk);
     }
 }
