@@ -55,11 +55,24 @@ class Cpf05PersistenciaCarritoTest extends UiBaseTest {
                 seleccionado && enCarrito, enCarrito ? "producto y total visibles"
                         : "carrito sin P002");
 
-        // Pasos 5-6: cambiar a otro módulo y regresar a Ventas
+        // Pasos 5-6: cambiar a otro módulo y regresar a Ventas.
+        // Se espera a que el Dashboard se renderice y se mantiene visible
+        // un momento para que el cambio de página se aprecie en el recorrido.
         driver.get(FRONT + "/empleado/dashboard");
+        wait.until(ExpectedConditions.presenceOfElementLocated(By.tagName("h2")));
         pause();
+        try {
+            Thread.sleep(2500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         irAVentasEmpleado();
         pause();
+        try {
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         pasoCaso("CPF-05", "Pasos 5-6: cambio a Dashboard y regreso a Ventas",
                 textoPagina().contains("Registro de Ventas"),
                 "módulo de ventas recargado");
