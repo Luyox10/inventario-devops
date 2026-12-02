@@ -8,6 +8,8 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -29,6 +31,8 @@ class CpfFlujoCompletoTest extends UiBaseTest {
 
     private int p1;
     private long ventasBaseline;
+    private final List<String> tramos = new ArrayList<>();
+    private boolean allOk = true;
 
     @BeforeEach
     void fixtures() throws Exception {
@@ -41,29 +45,30 @@ class CpfFlujoCompletoTest extends UiBaseTest {
         Db.deleteVentasDesde(db, ventasBaseline);
     }
 
+    /** Imprime un tramo del recorrido: "CPF-XX: accion -> resultado [OK|FALLA]". */
+    private void tramo(String caso, String accion, String obtenido, boolean ok) {
+        String linea = String.format("%-7s %s -> %s   [%s]",
+                caso + ":", accion, obtenido, ok ? "OK" : "FALLA");
+        tramos.add(linea);
+        System.out.println(linea);
+        System.out.println("   v");
+        if (!ok) allOk = false;
+    }
+
     @Test
     @DisplayName("FLUJO COMPLETO: CPF-01 a CPF-06 - login hasta venta exitosa en un solo recorrido")
     void flujoCompletoLoginHastaVentaExitosa() throws Exception {
-        reportePasos.clear();
+        tramos.clear();
+        allOk = true;
         System.out.println("[FLUJO] === INICIO FLUJO COMPLETO CPF-01 -> CPF-06 ===");
         System.out.println("[FLUJO] Trabajador: " + TRABAJADORA_EMAIL);
 
         // ================= CPF-01: INICIO DE SESIÓN =================
         driver.get(FRONT + "/login");
         pause();
-        boolean enLogin = driver.getCurrentUrl().contains("/login");
-        pasoCaso("CPF-01", "Paso 1: ingreso a la página de login", enLogin,
-                "URL: " + driver.getCurrentUrl());
-
         escribir(By.cssSelector("input[type='email']"), TRABAJADORA_EMAIL);
-        pasoCaso("CPF-01", "Paso 2: correo del trabajador ingresado",
-                true, TRABAJADORA_EMAIL);
         escribir(By.cssSelector("input[type='password']"), TRABAJADORA_PASSWORD);
-        pasoCaso("CPF-01", "Paso 3: contraseña correcta ingresada",
-                true, "(oculta)");
         click(By.xpath("//button[@type='submit' and contains(.,'Ingresar')]"));
-        pasoCaso("CPF-01", "Paso 4: botón 'Ingresar' presionado", true, "submit");
-
         wait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/login")));
         pause();
         String url = driver.getCurrentUrl();
@@ -72,8 +77,9 @@ class CpfFlujoCompletoTest extends UiBaseTest {
                 && (pagina.contains("Sesión activa")
                     || pagina.contains("Ventas")
                     || pagina.contains("Panel"));
-        pasoCaso("CPF-01", "Paso 5: redirección al panel del empleado", loginOk,
-                "URL: " + url);
+        tramo("CPF-01", "login " + TRABAJADORA_EMAIL,
+                loginOk ? "dashboard (" + url + ")" : "sin redirección (" + url + ")",
+                loginOk);
 
         // ================= CPF-02 + CPF-03: SELECCIÓN Y CÁLCULO =================
         driver.get(FRONT + "/empleado/ventas");
@@ -82,74 +88,67 @@ class CpfFlujoCompletoTest extends UiBaseTest {
                 By.xpath("//h2[contains(.,'Registro de Ventas')]")));
         wait.until(ExpectedConditions.elementToBeClickable(
                 By.cssSelector("input[placeholder*='Buscar por SKU o nombre']")));
-        pause();
-        pasoCaso("CPF-02", "Paso 1-2: módulo de ventas con catálogo cargado",
-                true, "pantalla 'Registro de Ventas' visible");
 
         buscarProductoEnVentas("Gaseosa");
         boolean seleccionado = seleccionarDelAutocomplete("Gaseosa 3L");
-        pasoCaso("CPF-02", "Pasos 3-4: P001 localizado y seleccionado",
-                seleccionado, "'Gaseosa 3L' elegida del autocomplete");
+        tramo("CPF-02", "módulo ventas -> selecciona 'Gaseosa 3L'",
+                seleccionado ? "P001 agregado al carrito" : "no se pudo seleccionar",
+                seleccionado);
 
         ingresarCantidad("3");
         pause();
-        String preview = textoPagina();
-        boolean calculoOk = preview.contains("31.50");
-        pasoCaso("CPF-03", "Pasos 3-4: cálculo del total (3 x S/ 10.50)",
-                calculoOk, calculoOk ? "SUBTOTAL S/ 31.50 visible"
-                        : "no se muestra S/ 31.50");
+        boolean calculoOk = textoPagina().contains("31.50");
+        tramo("CPF-03", "cantidad 3 -> cálculo del total",
+                calculoOk ? "S/ 31.50 (3 x S/ 10.50)" : "total incorrecto",
+                calculoOk);
 
         clickAgregarAlCarrito();
         pause();
         String carrito = textoPagina();
         boolean enCarrito = carrito.contains("Gaseosa 3L") && carrito.contains("31.50");
-        pasoCaso("CPF-02", "Verificación: P001 x3 en el detalle (S/ 31.50)",
-                enCarrito, enCarrito ? "producto e importe correctos"
-                        : "detalle incompleto");
+        if (!enCarrito) {
+            tramo("CPF-02", "verificación del detalle",
+                    "carrito incompleto", false);
+        }
 
         // ================= CPF-04: COBRO Y DESCUENTO =================
         int stockAntes = Db.stock(db, p1);
-        pasoCaso("CPF-04", "Precondición: stock de P001 antes de la venta",
-                stockAntes == 20, "stock = " + stockAntes);
-
         click(By.xpath("//button[@type='submit' and contains(.,'Finalizar y Cobrar')]"));
         wait.until(ExpectedConditions.presenceOfElementLocated(
                 By.xpath("//*[contains(.,'Venta registrada exitosamente')]")));
         pause();
         boolean ventaOk = textoPagina().contains("Venta registrada exitosamente");
-        pasoCaso("CPF-04", "Pasos 2-3: cobro completado y venta confirmada",
-                ventaOk, ventaOk ? "'Venta registrada exitosamente'"
-                        : "sin confirmación visible");
+        tramo("CPF-04", "'Finalizar y Cobrar' -> venta registrada",
+                ventaOk ? "'Venta registrada exitosamente'"
+                        : "sin confirmación visible",
+                ventaOk);
 
         int stockDespues = Db.stock(db, p1);
         long ventaId = Db.maxVentaId(db);
         boolean stockOk = stockDespues == 17;
-        pasoCaso("CPF-04", "Paso 4: inventario de P001 revisado",
-                stockOk, "stock " + stockAntes + " -> " + stockDespues
-                        + " (esperado 17), venta #" + ventaId);
+        tramo("CPF-04", "inventario revisado",
+                "stock P001 " + stockAntes + " -> " + stockDespues
+                        + " (venta #" + ventaId + ")",
+                stockOk);
 
         // ================= CPF-06: VENTA REGISTRADA =================
         BigDecimal total = ventaId > ventasBaseline ? Db.ventaTotal(db, ventaId) : null;
         boolean registrada = ventaId > ventasBaseline
                 && total != null && new BigDecimal("31.50").compareTo(total) == 0;
-        pasoCaso("CPF-06", "Pasos 5-6: venta consultada en el registro",
-                registrada, registrada
-                        ? "venta #" + ventaId + " con total S/ " + total
-                        : "venta no registrada o total incorrecto");
+        tramo("CPF-06", "venta verificada en registro",
+                registrada ? "venta #" + ventaId + " por S/ " + total
+                        : "venta no registrada o total incorrecto",
+                registrada);
 
         // ================= RESULTADO DEL FLUJO =================
-        boolean pass = loginOk && seleccionado && calculoOk && enCarrito
-                && ventaOk && stockOk && registrada;
-        System.out.println("[FLUJO] === RESULTADO OBTENIDO ===");
-        System.out.println("[FLUJO] Recorrido completo: login -> selección de P001 ->"
-                + " cálculo S/ 31.50 -> cobro confirmado -> venta #" + ventaId
-                + " registrada por S/ " + total + ", stock P001 "
-                + stockAntes + " -> " + stockDespues + ".");
-        System.out.println("[FLUJO] === " + (pass ? "PASS" : "FAIL") + " ===");
+        System.out.println("=== RESULTADO: FLUJO COMPLETO LOGIN -> VENTA EXITOSA "
+                + (allOk ? "=== PASS" : "=== FAIL") + " ===");
+        System.out.println("[FLUJO] venta #" + ventaId + " registrada por S/ " + total
+                + ", stock P001 " + stockAntes + " -> " + stockDespues + ".");
         System.out.println("[FLUJO] === FIN FLUJO COMPLETO CPF-01 -> CPF-06 ===");
 
-        assertTrue(pass,
-                "FLUJO CPF-01->06 " + (pass ? "PASS" : "FAIL") + "\n"
-                        + String.join("\n", reportePasos));
+        assertTrue(allOk,
+                "FLUJO CPF-01->06 " + (allOk ? "PASS" : "FAIL") + "\n"
+                        + String.join("\n", tramos));
     }
 }
