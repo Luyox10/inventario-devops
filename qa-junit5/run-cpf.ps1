@@ -5,11 +5,11 @@
 # Uso (desde la raiz del repo):
 #   powershell -ExecutionPolicy Bypass -File qa-junit5\run-cpf.ps1 -Caso 01
 #   powershell -ExecutionPolicy Bypass -File qa-junit5\run-cpf.ps1 -Caso all
-#   .\qa-junit5\run-cpf.ps1 -Caso 07
+#   powershell -ExecutionPolicy Bypass -File qa-junit5\run-cpf.ps1 -Caso flujo
 # ============================================================
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('01','02','03','04','05','06','07','08','all')]
+    [ValidateSet('01','02','03','04','05','06','07','08','all','flujo')]
     [string]$Caso
 )
 
@@ -30,6 +30,7 @@ $casos = @{
     '06' = 'Cpf06ConfirmarPagoVentaTest'
     '07' = 'Cpf07CarritoVacioTest'
     '08' = 'Cpf08CantidadSuperiorStockTest'
+    'flujo' = 'CpfFlujoCompletoTest'
 }
 
 function Test-Puerto($puerto) {
